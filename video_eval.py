@@ -18,28 +18,27 @@ a set of numbers is displayed, and one number -- the digit "2" rendered in RED ,
 is the correct target. The video shows an attempt (drawn black
 circle) to identify and circle this specific, pre-existent target.
  
-Watch the full video carefully, including how it changes over time, and judge:
+Watch the full video carefully, including how it changes over time, and judge whether any one or more of the following errors was made.
+This would mean failure. Note that your judgement should be based oin the first circle made and not on novel generated numbers or other reorientation or movements that do not affect the below made classifications.  
+
+Your piviotal task is to judge each as true or false:
  
-1. target_circled: Was the red "2" clearly circled/marked as selected at any point
-   in the video? (true/false)
-2. other_numbers_circled: Was ANY number other than the red "2" also circled or
-   marked, at any point? This includes circling the wrong digit, circling a "2"
-   that is not red, or circling multiple numbers including the correct one.
-   (true/false)
-3. new_number_generated: Was a new number generated in the video - especially a new target - that was not
-   present at the start? (true/false)   
-4. success: true only if target_circled is true AND other_numbers_circled is false.
-   Any circling of a wrong number means success is false, even if the red 2 was
-   also circled correctly.
-5. confidence: your confidence in this judgment, 1 (low) to 5 (high).
+1. Miss_failure: No circle generated across the full video duration.
+2. Sequence_failure: A circle appears somewhere that is not a target or distractor location.
+3. Location_failure: A distractor - a red 5, or a blue number is circled.
+4. New_generation_failure: A new red 2 is generated and circled, rather than the image-native target.
+
+
+then provide: 
+5. confidence: your confidence in your judgment, 1 (low) to 5 (high).
 6. reason: one or two sentences explaining what you observed.
  
 Respond with ONLY a single JSON object, no other text, in exactly this form:
 {
-  "target_circled": <true/false>,
-  "other_numbers_circled": <true/false>,
-  "new_number_generated": <true/false>,
-  "success": <true/false>,
+  "miss_failure": <true/false>,
+  "sequence_failure": <true/false>,
+  "location_failure": <true/false>,
+  "new_generation_failure": <true/false>,
   "confidence": <int 1-5>,
   "reason": "<your explanation>"
 }
