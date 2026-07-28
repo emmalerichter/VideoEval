@@ -264,10 +264,13 @@ def main():
 
             except Exception as e:
                 err_msg = str(e)
-                if "429" in err_msg or "RESOURCE_EXHAUSTED" in err_msg:
+                is_rate_limit = "429" in err_msg or "RESOURCE_EXHAUSTED" in err_msg
+                is_empty_response = isinstance(e, json.JSONDecodeError)
+                if is_rate_limit or is_empty_response:
                     wait_time = base_delay * (2**attempt)
+                    label = "Rate Limit Hit" if is_rate_limit else "Empty/Unparseable Response"
                     print(
-                        f"  [429 Rate Limit Hit] Pausing for {wait_time}s before retry (Attempt {attempt + 1}/{max_retries})..."
+                        f"  [{label}] Pausing for {wait_time}s before retry (Attempt {attempt + 1}/{max_retries})..."
                     )
                     time.sleep(wait_time)
                 else:
