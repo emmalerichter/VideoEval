@@ -5,6 +5,7 @@ import json
 import os
 import re
 import time
+from datetime import datetime, timezone
 import pandas as pd
 import requests
 
@@ -80,7 +81,13 @@ def discover_videos(root):
     return records
 
 
-def evaluate_video(openrouter_api_key: str, model_id: str, video_path: str):
+def evaluate_video(
+    openrouter_api_key: str,
+    model_id: str,
+    video_path: str,
+    attempt: int = 1,
+    raw_log_path: str = None,
+):
     """Encodes local video to base64 and evaluates it using OpenRouter's API."""
 
     with open(video_path, "rb") as f:
@@ -124,11 +131,35 @@ def evaluate_video(openrouter_api_key: str, model_id: str, video_path: str):
         data=json.dumps(payload),
     )
 
+    if raw_log_path:
+        with open(raw_log_path, "a") as f:
+            f.write(json.dumps({
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "video": os.path.basename(video_path),
+                "model": model_id,
+                "attempt": attempt,
+                "status_code": response.status_code,
+                "raw_response": response.text,
+            }) + "\n")
+
     response.raise_for_status()
     res_json = response.json()
 
     content = res_json["choices"][0]["message"]["content"]
-    return json.loads(content)
+    parsed = json.loads(content)
+
+    # Some models echo the JSON schema itself instead of filling it in,
+    # nesting the actual answer under "properties" -- unwrap that case.
+    if isinstance(parsed.get("properties"), dict):
+        parsed = parsed["properties"]
+
+    missing = [key for key in RESPONSE_SCHEMA["required"] if key not in parsed]
+    if missing:
+        raise ValueError(
+            f"Model response missing required field(s) {missing}: {content!r}"
+        )
+
+    return parsed
 
 
 def main():
@@ -144,8 +175,8 @@ def main():
     parser.add_argument(
         "--model",
         type=str,
-        default="google/gemini-3.6-flash",
-        help="OpenRouter Model ID (Default: google/gemini-3.6-flash)",
+        default="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        help="OpenRouter Model ID (Default: nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free)",
     )
     parser.add_argument(
         "--out",
@@ -165,6 +196,12 @@ def main():
         default="results_combined.csv",
         help="Combined results CSV",
     )
+    parser.add_argument(
+        "--raw_log",
+        type=str,
+        default="raw_responses.jsonl",
+        help="JSONL log of raw API responses, one line per request/retry",
+    )
     args = parser.parse_args()
 
     # Read API Key cleanly from environment variable
@@ -182,8 +219,9 @@ def main():
         )
 
     print(
-        f"Found {len(videos)} matching video(s) across {len(set(v['condition'] for v in videos))} condition(s).\n"
+        f"Found {len(videos)} matching video(s) across {len(set(v['condition'] for v in videos))} condition(s)."
     )
+    print(f"Logging raw API responses to {args.raw_log}\n")
 
     rows = []
     for v in videos:
@@ -198,7 +236,11 @@ def main():
         for attempt in range(max_retries):
             try:
                 parsed = evaluate_video(
-                    OPENROUTER_API_KEY, args.model, v["path"]
+                    OPENROUTER_API_KEY,
+                    args.model,
+                    v["path"],
+                    attempt=attempt + 1,
+                    raw_log_path=args.raw_log,
                 )
 
                 row["miss_failure"] = parsed.get("miss_failure")
@@ -233,6 +275,11 @@ def main():
                     row["error"] = str(e)
                     row["success"] = False
                     break
+
+        if "success" not in row:
+            print(f"  FAILED: max retries ({max_retries}) exceeded (rate limited)")
+            row["error"] = f"max retries ({max_retries}) exceeded (rate limited)"
+            row["success"] = False
 
         time.sleep(3)
         rows.append(row)
