@@ -1,0 +1,8 @@
+condition,bin,n,n_success,success_rate
+2Among5ConjRed,2,1,1,1.0
+2Among5ConjRed,3,1,0,0.0
+2Among5ConjRed,4,1,1,1.0
+2Among5ConjRed,5,1,0,0.0
+2Among5ConjRed,6,1,1,1.0
+2Among5NoColour,1,1,1,1.0
+2Among5NoColour,5,1,0,0.0

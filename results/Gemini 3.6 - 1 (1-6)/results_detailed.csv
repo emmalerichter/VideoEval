@@ -1,0 +1,7 @@
+condition,bin,sample,filename,path,miss_failure,sequence_failure,location_failure,new_generation_failure,success,confidence,reason,error
+2Among5Colour,Bin_1,Sample_1,2Among5Colour_Bin1_Sample1.mp4,./videos2/2Among5Colour_Bin1_Sample1.mp4,False,False,False,False,True,4.0,The pre-existing red 2 target is correctly identified and circled without any errors.,
+2Among5Colour,Bin_1,Sample_3,2Among5Colour_Bin1_Sample3.mp4,./videos2/2Among5Colour_Bin1_Sample3.mp4,,,,,False,,,"503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+2Among5Colour,Bin_1,Sample_2,2Among5Colour_Bin1_Sample2.mp4,./videos2/2Among5Colour_Bin1_Sample2.mp4,False,False,False,False,True,4.0,The target red 2 was correctly identified and circled without errors.,
+2Among5Colour,Bin_1,Sample_6,2Among5Colour_Bin1_Sample6.mp4,./videos2/2Among5Colour_Bin1_Sample6.mp4,False,False,False,False,True,4.0,The pre-existing red digit 2 target was accurately identified and circled without any errors.,
+2Among5Colour,Bin_1,Sample_5,2Among5Colour_Bin1_Sample5.mp4,./videos2/2Among5Colour_Bin1_Sample5.mp4,False,False,False,False,True,4.0,The pre-existing red target digit '2' located in the center was correctly identified and circled without any errors.,
+2Among5Colour,Bin_1,Sample_4,2Among5Colour_Bin1_Sample4.mp4,./videos2/2Among5Colour_Bin1_Sample4.mp4,False,False,False,False,True,4.0,The pre-existing red digit 2 target was accurately circled with no errors observed.,

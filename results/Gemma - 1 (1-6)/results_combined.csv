@@ -1,0 +1,2 @@
+condition,bin,n_by_bin,n_success_by_bin,success_rate_by_bin,n_overall,n_success_overall,success_rate_overall
+2Among5Colour,Bin_1,6,1,0.16666666666666666,6,1,0.16666666666666666
