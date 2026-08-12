@@ -1,0 +1,318 @@
+---
+title: "disagreement overview"
+author: "Emma Richter"
+date: "2026-08-05"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+# prep
+```{r}
+library(tidyverse)
+library(ggplot2)
+library(purrr)
+library(dplyr)
+library(psych)
+library(knitr)
+working_dir <- "/Users/emmal/Desktop/CODE/VideoEval/results/MergeResults/"
+
+model_names <- c("gemma", "nemotron")
+condition_col <- "condition"
+bin_group_col <- "bin_group"
+id_cols <- "image_condition"
+```
+# load in data
+```{r}
+load_disagreements <- function(model_names, working_dir) {
+  files <- paste0(working_dir, "disagreements_", model_names, ".csv")
+  
+  dfs <- list()
+  for (i in seq_along(model_names)) {
+    if (!file.exists(files[i])) {
+      warning(paste("File not found:", files[i]))
+      next
+    }
+    df <- read_csv(files[i], show_col_types = FALSE)
+    df$model <- model_names[i]
+    dfs[[i]] <- df
+  }
+  
+  combined <- bind_rows(dfs)
+  return(combined)
+}
+
+# Load data
+disagreements <- load_disagreements(model_names, working_dir)
+
+human_rating = read.csv("/Users/emmal/Desktop/CODE/VisualSearchLLM/Analysis/AmbiguityAsSuccess.csv", stringsAsFactors = T)
+human_rating = human_rating %>% filter(condition != "NoDistractors")
+human_rating = human_rating %>% mutate(
+  failure_type = if_else(failure_type == "ambiguity", "", failure_type)
+)
+
+human_gemma = read.csv("/Users/emmal/Desktop/CODE/VideoEval/results/MergeResults/merged_to_model_gemma.csv")
+bool_cols <- c("new_generation_failure", "miss_failure",
+               "location_failure", "sequence_failure")
+human_gemma = human_gemma %>%
+  mutate(across(all_of(bool_cols), ~ toupper(trimws(.x)) == "TRUE")) %>% filter(condition != "NoDistractors")
+human_gemma = human_gemma %>% mutate( 
+   failure_type_model = case_when(
+      new_generation_failure ~ "new_generation_failure",
+      miss_failure           ~ "miss_failure",
+      location_failure       ~ "location_failure",
+      sequence_failure       ~ "sequence_failure",
+      TRUE ~ ""
+    )
+  )
+human_gemma = human_gemma %>%
+  select(video_filename, condition, bin_group, num_distractors, quadrant,
+         success, failure_type, success_model, confidence, reason, failure_type_model)
+
+human_nemotron = read.csv("/Users/emmal/Desktop/CODE/VideoEval/results/MergeResults/merged_to_model_nemotron.csv")
+human_nemotron = human_nemotron%>%
+  mutate(across(all_of(bool_cols), ~ toupper(trimws(.x)) == "TRUE"))%>% filter(condition != "NoDistractors")
+human_nemotron = human_nemotron %>% 
+  mutate(
+  failure_type_model = case_when(
+      new_generation_failure ~ "new_generation_failure",
+      miss_failure           ~ "miss_failure",
+      location_failure       ~ "location_failure",
+      sequence_failure       ~ "sequence_failure",
+      TRUE ~ ""
+    )
+  )
+human_nemotron = human_nemotron %>%
+  select(video_filename, condition, bin_group, num_distractors, quadrant,
+         success, failure_type, success_model, confidence, reason, failure_type_model)
+```
+# agreements 
+```{r}
+mean(human_gemma$success != human_gemma$success_model) * 100
+mean(human_nemotron$success != human_nemotron$success_model) * 100
+
+cohen.kappa(human_gemma%>% select(c("success", "success_model")))
+cohen.kappa(human_nemotron%>%select(c("success", "success_model")))
+```
+
+# PLOTS
+```{r, Echo = False}
+plot_error_type_by_model <- function(df) {
+  ggplot(df, aes(x = model, fill = error_type)) +
+    scale_fill_viridis_d(option = "viridis") + 
+    geom_bar(position = "dodge") +
+    labs(
+      title = "Disagreement Breakdown by Model",
+      x = "Model",
+      y = "Count",
+      fill = "Error Type"
+    ) +
+    theme_minimal() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1))
+}
+
+# Error type proportions
+plot_error_type_proportions <- function(df) {
+  df %>%
+    group_by(model, error_type) %>%
+    summarise(count = n(), .groups = "drop") %>%
+    group_by(model) %>%
+    mutate(prop = count / sum(count)) %>%
+    ggplot(aes(x = model, y = prop, fill = error_type)) +
+    geom_col(position = "stack") +
+    labs(
+      title = "Error Type Proportions by Model",
+      x = "Model",
+      y = "Proportion",
+      fill = "Error Type"
+    ) +
+    scale_y_continuous(labels = scales::percent) +
+    theme_minimal()
+}
+
+#  Disagreements by condition
+plot_disagreements_by_condition <- function(df, condition_col) {
+  df %>%
+    group_by(model, !!sym(condition_col)) %>%
+    summarise(count = n(), .groups = "drop") %>%
+    ggplot(aes(x = !!sym(condition_col), y = count, fill = model)) +
+    scale_fill_viridis_d(option = "viridis") + 
+    geom_col(position = "dodge") +
+    labs(
+      title = "Disagreement Count by Condition",
+      x = "Condition",
+      y = "Count",
+      fill = "Model"
+    ) +
+    theme_minimal() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1))
+}
+
+# Error type by condition
+plot_error_type_by_condition <- function(df, condition_col) {
+  df %>%
+    group_by(model, !!sym(condition_col), error_type) %>%
+    summarise(count = n(), .groups = "drop") %>%
+    ggplot(aes(x = !!sym(condition_col), y = count, fill = error_type)) +
+    scale_fill_viridis_d(option = "viridis") + 
+    geom_col(position = "dodge") +
+    facet_wrap(~model) +
+    labs(
+      title = "Error Type Distribution by Condition",
+      x = "Condition",
+      y = "Count",
+      fill = "Error Type"
+    ) +
+    theme_minimal() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1))
+}
+
+
+#  Heatmap: Disagreements by condition x bin_group
+plot_heatmap_condition_bingroup <- function(df, condition_col, bin_group_col) {
+  df %>%
+    group_by(model, !!sym(condition_col), !!sym(bin_group_col)) %>%
+    summarise(count = n(), .groups = "drop") %>%
+    ggplot(aes(x = !!sym(condition_col), y = !!sym(bin_group_col), fill = count)) +
+    geom_tile() +
+    facet_wrap(~model) +
+    labs(
+      title = "Disagreement Between Models & Humans: Condition x Bin Group",
+      x = "Condition",
+      y = "Bin Group",
+      fill = "Count"
+    ) +
+    theme_minimal() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1))
+}
+
+# Create output directory for plots
+plot_dir <- paste0(working_dir, "plots/")
+if (!dir.exists(plot_dir)) dir.create(plot_dir, showWarnings = FALSE)
+
+# Save all plots
+ggsave(
+  paste0(plot_dir, "error_type_by_model.png"),
+  plot_error_type_by_model(disagreements),
+  width = 8, height = 6
+)
+
+ggsave(
+  paste0(plot_dir, "disagreements_by_condition.png"),
+  plot_disagreements_by_condition(disagreements, condition_col),
+  width = 10, height = 6
+)
+
+ggsave(
+  paste0(plot_dir, "error_type_by_condition.png"),
+  plot_error_type_by_condition(disagreements, condition_col),
+  width = 12, height = 6
+)
+
+ggsave(
+  paste0(plot_dir, "heatmap_condition_bingroup.png"),
+  plot_heatmap_condition_bingroup(disagreements, condition_col, bin_group_col),
+  width = 12, height = 8
+)
+
+cat("\nPlots saved to:", plot_dir, "\n")
+```
+# failure type analysis (prep) 
+```{r}
+summarize_fail <- function(disagreements) {
+  disagreements %>%
+    group_by(model) %>%
+    count(failure_type)
+}
+
+summarize_fail(disagreements)
+
+fail_humans = human_rating %>% count(failure_type)
+print(fail_humans)
+
+fail_gemma = human_gemma %>% count(failure_type_model)
+print(fail_gemma)
+
+fail_nemotron = human_nemotron %>% count(failure_type_model)
+print(fail_nemotron)
+
+# rename count column 
+fail_humans <- human_rating %>% count(failure_type) %>% rename(category = failure_type) %>% mutate(source = "human")
+fail_gemma <- human_gemma %>% 
+  select(failure_type_model) %>%
+  count(failure_type_model) %>% 
+  rename(category = failure_type_model) %>% 
+  mutate(source = "gemma")
+
+fail_nemotron <- human_nemotron %>% 
+  select(failure_type_model) %>% 
+  count(failure_type_model) %>% 
+  rename(category = failure_type_model) %>% 
+  mutate(source = "nemotron")
+
+combined = bind_rows(fail_humans, fail_gemma, fail_nemotron) %>%
+  mutate(category = str_remove(category, "_failure$"))
+
+contingency <- combined %>%
+  pivot_wider(names_from = source, values_from = n, values_fill = 0)
+
+print(contingency)
+
+contingency_mat = as.matrix(contingency[,-1])
+rownames(contingency_mat) = contingency$category
+```
+
+# failure type stats
+```{r}
+chisq.test(contingency_mat)$expected
+chisq.test(contingency_mat, simulate.p.value = TRUE)
+fisher.test(contingency_mat)
+fisher.test(contingency_mat, simulate.p.value = TRUE)
+```
+
+```{r}
+# prep 
+library(purrr)
+totals = colSums(contingency_mat)
+contingency_mat_plot = as.data.frame(contingency_mat) %>%
+  mutate(category = rownames(contingency_mat)) %>%
+  mutate(category = if_else(category == "", "success", category))
+
+prop_df <- contingency_mat_plot %>%
+  pivot_longer(cols = -category, names_to = "source", values_to = "count") %>%
+  mutate(total = totals[source])
+prop_df <- prop_df %>%
+  mutate(ci = pmap(list(count, total), ~ binom.test(.x, .y)$conf.int)) %>%
+  mutate(
+    proportion = count / total,
+    lower = map_dbl(ci, 1),
+    upper = map_dbl(ci, 2)
+  ) %>%
+  select(-ci)
+
+colours = c(
+  "human"    = "#9B90FF",
+  "gemma"    = "#D1B90A",
+  "nemotron" = "#F82AC1"
+)
+
+ggplot(prop_df, aes(x = category, y = proportion, fill = source)) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.7) +
+  geom_errorbar(aes(ymin = lower, ymax = upper),
+                position = position_dodge(width = 0.8), width = 0.2,
+                colour = "black") +
+  scale_fill_manual(values = colours) +
+  labs(
+    title = "Proportion of outcomes by source, with 95% CI",
+    x = "rating",
+    y = "Proportion",
+    fill = "Source"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    panel.grid.minor = element_blank(),
+    legend.position = "top"
+  )
+```
+
